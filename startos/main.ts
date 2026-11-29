@@ -1,4 +1,5 @@
 import { lookup } from 'dns/promises'
+import { rm } from 'fs/promises'
 import { totalmem } from 'os'
 import { manifest as bitcoinManifest } from 'bitcoin-core-startos/startos/manifest'
 import { rpcVolumeId } from 'bitcoin-core-startos/startos/utils'
@@ -11,6 +12,7 @@ import { sdk } from './sdk'
 import {
   apiPort,
   btcMountpoint,
+  checkSync,
   clnMountpoint,
   lndMountpoint,
   poolsPort,
@@ -25,7 +27,8 @@ const BACKEND_CACHE_DIR = '/backend/cache'
 // healthy, so the cache is dropped in case reloading it is what kills the
 // backend. Any crash loop leaves the same sentinel, so the guard cannot know
 // why — the message must not name a cause it did not observe (issue #75).
-const BOOT_SENTINEL = `${BACKEND_CACHE_DIR}/.starting`
+const BOOT_SENTINEL_NAME = '.starting'
+const BOOT_SENTINEL = `${BACKEND_CACHE_DIR}/${BOOT_SENTINEL_NAME}`
 const BOOT_GUARD_CMD: [string, ...string[]] = [
   '/bin/sh',
   '-c',
@@ -38,7 +41,7 @@ const BOOT_GUARD_CMD: [string, ...string[]] = [
     `fi;`,
     `fi;`,
     `: > "${BOOT_SENTINEL}";`,
-    `exec node /backend/package/index.js`,
+    `exec nice -n 19 node /backend/package/index.js`,
   ].join(' '),
 ]
 
@@ -74,11 +77,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const RESERVED_MB = 6 * 1024
   const totalMB = Math.floor(totalmem() / (1024 * 1024))
   const effectiveMB = Math.max(0, totalMB - RESERVED_MB)
-  const anyIndexing =
-    config.MEMPOOL.BLOCKS_SUMMARIES_INDEXING ||
-    config.MEMPOOL.GOGGLES_INDEXING ||
-    config.MEMPOOL.AUDIT ||
-    config.MEMPOOL.CPFP_INDEXING
+  const anyIndexing = config.MEMPOOL.CPFP_INDEXING
   const backendMaxOldSpaceMB = anyIndexing
     ? Math.max(4096, Math.min(8192, Math.floor(effectiveMB / 2)))
     : Math.max(2048, Math.min(8192, Math.floor(effectiveMB / 3)))
@@ -93,13 +92,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
   if (anyIndexing) {
     console.info(
       i18n(
-        'Indexing is enabled. If a historical backfill is still incomplete it will resume now and may run for many hours. Intermittent 503 retry errors from Bitcoin during the backfill are expected and non-fatal. Avoid restarting the service — restarts interrupt the backfill and delay completion.',
+        'Indexing is enabled. If a historical backfill is still incomplete it will resume now and may run for several minutes. Intermittent 503 retry errors from Bitcoin during the backfill are expected and non-fatal. Avoid restarting the service — restarts interrupt the backfill and delay completion.',
       ),
     )
     if (config.MEMPOOL.STDOUT_LOG_MIN_PRIORITY !== 'debug') {
       console.info(
         i18n(
-          'Backfill progress is logged at debug priority and is hidden at the current log level, so the log may appear idle while indexing runs. To watch per-block progress, set Log Level to Debug in the Indexing and Performance action.',
+          'Backfill progress is logged at debug priority and is hidden at the current log level, so the log may appear idle while indexing runs. To watch per-block progress, set Log Level to Debug in the Indexing action.',
         ),
       )
     }
@@ -223,16 +222,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
   /**
    *  ======================== Daemons ========================
    */
-  // Flipped true once the api health check first sees the port listening; gates
-  // the one-time removal of the boot sentinel (see the api daemon below).
-  let bootSentinelCleared = false
-
   return (
     sdk.Daemons.of(effects)
       .addDaemon('mariadb', {
         subcontainer: mariaSub,
         exec: {
-          command: sdk.useEntrypoint(['--bind-address=127.0.0.1']),
+          command: sdk.useEntrypoint([
+            '--bind-address=127.0.0.1',
+            '--innodb-flush-log-at-trx-commit=2',
+            '--innodb-flush-log-at-timeout=10',
+            // Crash recovery must tolerate torn page writes.
+            '--innodb-doublewrite=1',
+            '--innodb-flush-neighbors=0',
+            '--innodb-buffer-pool-size=512M',
+          ]),
           env: {
             MARIADB_RANDOM_ROOT_PASSWORD: '1',
             MYSQL_DATABASE: config.DATABASE.DATABASE,
@@ -301,19 +304,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
                 errorMessage: i18n('The API is not ready'),
               },
             )
-            // On the first healthy report, clear the boot sentinel so a later
-            // clean restart is not mistaken for a failed boot. If the backend
-            // never reaches this point (e.g. an OOM boot loop), the sentinel
-            // persists and the guard drops the cache on the next start.
-            if (res.result === 'success' && !bootSentinelCleared) {
-              bootSentinelCleared = true
-              const rm = await backendSub
-                .exec(['rm', '-f', BOOT_SENTINEL], { user: 'root' })
-                .catch(() => null)
-              // Retry on the next poll if the removal did not land, so a stale
-              // sentinel can't make a later clean restart drop the cache.
-              if (!rm || rm.exitCode !== 0) bootSentinelCleared = false
-            }
+            // Every launch writes a fresh sentinel, including the relaunches Daemons makes within one run.
+            if (res.result === 'success')
+              await rm(sdk.volumes.cache.subpath(BOOT_SENTINEL_NAME), {
+                force: true,
+              }).catch(() => {})
             return res
           },
         },
@@ -373,5 +368,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
             }
           : null,
       )
+      .addHealthCheck('sync', {
+        ready: { display: i18n('Sync'), fn: checkSync },
+        requires: ['api'],
+      })
   )
 })
