@@ -85,7 +85,7 @@ Two models: upstream's configuration file, and a small store for state that has 
 
 Within `mempool-config.json`:
 
-**Enforced** — rewritten to a fixed value whenever the package writes the file: the whole `DATABASE` section bar the password (the bundled MariaDB on loopback), the two `MEMPOOL.POOLS_JSON` URLs (the bundled snapshot on loopback), `MEMPOOL.BLOCKS_SUMMARIES_INDEXING`, `GOGGLES_INDEXING` and `AUDIT` off (see [Limitations](#limitations-and-differences)), `MEMPOOL.POLL_RATE_MS` at 30 s and `MEMPOOL_BLOCKS_AMOUNT` at 4 (upstream polls every 2 s and projects 8 blocks; every poll re-reads the whole mempool from Bitcoin and rebuilds the projection), `MEMPOOL.DISK_CACHE_BLOCK_INTERVAL` at 36 blocks (each save serializes the whole mempool, so it runs about every 6 hours rather than upstream's hourly), `MEMPOOL.INDEXING_BLOCKS_AMOUNT` at 2016 blocks (about two weeks, against upstream's 11000: see [Limitations](#limitations-and-differences)), `CORE_RPC.COOKIE_PATH`, LND's certificate and macaroon paths, Core Lightning's socket path, and the `SYSLOG`, `MAXMIND`, `REDIS`, `REPLICATION`, and `STRATUM` sections, all held off.
+**Enforced** — rewritten to a fixed value whenever the package writes the file: the whole `DATABASE` section bar the password (the bundled MariaDB on loopback), the two `MEMPOOL.POOLS_JSON` URLs (the bundled snapshot on loopback), `LIGHTNING.GRAPH_REFRESH_INTERVAL` and `STATS_REFRESH_INTERVAL` at 12 hours (each refresh rewrites the whole node and channel graph into MariaDB; upstream refreshes every 10 minutes), `MEMPOOL.POLL_RATE_MS` at 30 s and `MEMPOOL_BLOCKS_AMOUNT` at 4 (upstream polls every 2 s and projects 8 blocks; every poll re-reads the whole mempool from Bitcoin and rebuilds the projection), `MEMPOOL.DISK_CACHE_BLOCK_INTERVAL` at 36 blocks (each save serializes the whole mempool, so it runs about every 6 hours rather than upstream's hourly), `MEMPOOL.INDEXING_BLOCKS_AMOUNT` at 2016 blocks (about two weeks, against upstream's 11000: see [Limitations](#limitations-and-differences)), `CORE_RPC.COOKIE_PATH`, LND's certificate and macaroon paths, Core Lightning's socket path, and the `SYSLOG`, `MAXMIND`, `REDIS`, `REPLICATION`, and `STRATUM` sections, all held off.
 
 **Derived** — written from live addresses by init on every start: `CORE_RPC.HOST`/`PORT` (while the node is the Bitcoin service on this server), `ELECTRUM.HOST`/`PORT` (while the indexer is one on this server), `LND.REST_API_URL`, and `SOCKS5PROXY.HOST`/`PORT`/`ENABLED`. Each is a reactive read of the dependency's address over the LXC bridge, so init re-runs and the backend restarts precisely when an address changes — an install, an uninstall, a port change — and not on a routine dependency update. **An absent dependency resolves to nothing and its key is omitted entirely** rather than written as a placeholder that would fail to connect; the write heals when the dependency returns. `MEMPOOL.BACKEND` is written alongside `ELECTRUM` — `electrum` when a local indexer address resolved or an external indexer is selected, `none` otherwise.
 
@@ -103,7 +103,7 @@ These defaults depart from upstream's:
 | `MEMPOOL.EXTERNAL_MAX_RETRY` / `_RETRY_INTERVAL` | 3 / 5 s  | 1 / 0 s            | One attempt made a momentary blip indistinguishable from an outage, and left Tor's per-retry circuit rotation with no second circuit to try |
 | `MEMPOOL.POOLS_JSON_URL` / `_TREE_URL`           | loopback | GitHub             | The bundled snapshot, so no start needs the network and no boot reaches out to `api.github.com`                                             |
 
-`SOCKS5PROXY` is wired to Tor's SOCKS bridge address (`<osIp>:9050`) and off until you turn it on — see [Route External Requests Over Tor](#actions). While it is off, no `HOST` is written at all rather than a placeholder, because anonymizing traffic must never be dialled at an address that is not Tor.
+`SOCKS5PROXY` is wired to Tor's SOCKS bridge address (`<osIp>:9050`) and off until you turn it on — see [Configure](#configure). While it is off, no `HOST` is written at all rather than a placeholder, because anonymizing traffic must never be dialled at an address that is not Tor.
 
 ## Dependencies
 
@@ -142,9 +142,13 @@ The order that matters: Bitcoin must be synced, and the indexer must have finish
 
 ## Actions
 
-Six actions, all user-facing.
+Three actions, all user-facing. **Configure** holds every setting; **Select Indexer** stays separate because install raises a critical task on it; **Clear Backend Cache** deletes data and runs only while stopped.
 
-### Bitcoin Node
+### Configure
+
+One form for the Bitcoin node, the Lightning node, the Tor proxy, CPFP indexing, mempool statistics and the log level. A submit rewrites only what changed, then the service restarts; each field's behaviour is below.
+
+#### Bitcoin node
 
 Chooses the Bitcoin node Mempool reads from — **Bitcoin on this server** (the default; every install before the choice existed behaves as if it had chosen it) or an **External node**: the host, RPC port, username and password of a Bitcoin Core node on another machine. Cookie auth is not offered for an external node, since the cookie is a local file.
 
@@ -154,15 +158,7 @@ Chooses the Bitcoin node Mempool reads from — **Bitcoin on this server** (the 
 - **Plain HTTP, local network only.** Upstream's backend has no TLS option for `CORE_RPC` (its config has no SSL field and its JSON-RPC client is never given one), so the RPC password and every response cross the network unencrypted, even when the node also offers an https endpoint. The form says so on the host field: use a node on the same local network, never a public address.
 - **Health:** while external, the `external-node` check (see [Health Checks](#health-checks)) replaces what the local dependency's checks would report.
 
-### Select Indexer
-
-Chooses which Electrum server backs address lookups — Fulcrum, Electrs, an **External Electrum server** (host, port, TLS), or **None**. Nothing is preselected; the form cannot be submitted until you pick one.
-
-- **What it changes:** `indexer` in `store.json`, and through it the package's optional dependency. An indexer on this server has its address resolved by init on the next start; an external server's host, port and TLS setting go into `ELECTRUM` directly, and `MEMPOOL.BACKEND` is `electrum` either way.
-- **Cost:** seconds, then a restart.
-- **Repeat safety:** idempotent; switching indexers loses nothing, since none of them stores Mempool's data. **None** turns address lookups off and drops the dependency. An external server must index the same chain as the node Mempool reads from; nothing checks that.
-
-### Enable Lightning
+#### Lightning node
 
 Selects the Lightning node whose network data fills the Lightning tab, or turns the tab off.
 
@@ -172,16 +168,7 @@ Selects the Lightning node whose network data fills the Lightning tab, or turns 
 - **Core Lightning means full access.** The form always warns that choosing it gives Mempool full control of the node and its funds; LND gets only its read-only macaroon.
 - **This is the memory-hungry option.** Lightning graph data is large; on a device under 12 GiB the form warns before you commit.
 
-### Indexing
-
-CPFP indexing, mempool statistics, and the log level. There is no performance setting: the poll interval and projection depth are enforced (see [File Models](#file-models)).
-
-- **What it changes:** the corresponding keys in the `MEMPOOL` and `STATISTICS` sections.
-- **Cost:** seconds for the write and the restart — but **turning on CPFP indexing starts a backfill of the 2016-block window.** On a Server Pure it ran at about 2.7 blocks a second, some 12 minutes, with Bitcoin reading about 8 MB/s for it.
-- **Repeat safety:** idempotent as a write; turning CPFP indexing back off does not undo a backfill already done.
-- **The backfill looks like nothing is happening.** Upstream logs per-block progress at debug priority only, so at the default log level the service log sits idle while the backfill runs, and the `sync` check has no counter for it either. The service announces this at every start with CPFP indexing on, and the form's Log Level control is what surfaces the progress. Restarting the service interrupts the backfill and delays completion. Intermittent 503 retries from Bitcoin during it are expected.
-
-### Route External Requests Over Tor
+#### Use Tor for external requests
 
 Sends everything Mempool asks of the internet — fiat exchange rates, mining pool updates, and the external data server — through the Tor service on your server.
 
@@ -190,6 +177,23 @@ Sends everything Mempool asks of the internet — fiat exchange rates, mining po
 - **Repeat safety:** idempotent, and turning it off restores the local pools source.
 - **Tor must be installed and running.** While this is on, Tor is a `running` dependency, so StartOS reports Mempool as unhealthy whenever Tor is missing or stopped — it does not hold the service back from starting. With no address to write, external requests go over clearnet until Tor returns; the dependency status is what makes that visible rather than silent. The setting itself is remembered, so the proxy heals on its own.
 - **When it helps:** where an ISP or national firewall blocks the endpoints Mempool reads from, and where the server's own name resolution is unreliable — a SOCKS proxy resolves hostnames at the proxy rather than locally.
+
+#### Indexing, statistics and log level
+
+CPFP indexing, block summaries (with Goggles and Block Audit nested under it, offered only once it is on), mempool statistics, and the log level. There is no performance setting: the poll interval and projection depth are enforced (see [File Models](#file-models)).
+
+- **What it changes:** the corresponding keys in the `MEMPOOL` and `STATISTICS` sections.
+- **Cost:** seconds for the write and the restart — but **turning on CPFP indexing starts a backfill of the 2016-block window.** On a Server Pure it ran at about 2.7 blocks a second, some 12 minutes, with Bitcoin reading about 8 MB/s for it.
+- **Repeat safety:** idempotent as a write; turning CPFP indexing back off does not undo a backfill already done.
+- **The backfill looks like nothing is happening.** Upstream logs per-block progress at debug priority only, so at the default log level the service log sits idle while the backfill runs, and the `sync` check has no counter for it either. The service announces this at every start with CPFP indexing on, and the form's Log Level control is what surfaces the progress. Restarting the service interrupts the backfill and delays completion. Intermittent 503 retries from Bitcoin during it are expected.
+
+### Select Indexer
+
+Chooses which Electrum server backs address lookups — Fulcrum, Electrs, an **External Electrum server** (host, port, TLS), or **None**. Nothing is preselected; the form cannot be submitted until you pick one.
+
+- **What it changes:** `indexer` in `store.json`, and through it the package's optional dependency. An indexer on this server has its address resolved by init on the next start; an external server's host, port and TLS setting go into `ELECTRUM` directly, and `MEMPOOL.BACKEND` is `electrum` either way.
+- **Cost:** seconds, then a restart.
+- **Repeat safety:** idempotent; switching indexers loses nothing, since none of them stores Mempool's data. **None** turns address lookups off and drops the dependency. An external server must index the same chain as the node Mempool reads from; nothing checks that.
 
 ### Clear Backend Cache
 
@@ -215,7 +219,7 @@ The Bitcoin task is the one to know about. It is registered with `once: false`, 
 
 ## Health Checks
 
-Four checks, one per daemon, and their ordering carries meaning; `sync` reports the work the backend does behind a healthy API, and `external-node` exists only while an external node is selected.
+Four checks, one per daemon, and their ordering carries meaning; `dependencies` stands in for all of them until Bitcoin and the indexer are ready, `sync` reports the work the backend does behind a healthy API, and `external-node` exists only while an external node is selected.
 
 | Check           | Displayed       | Method                                                                | Grace |
 | --------------- | --------------- | --------------------------------------------------------------------- | ----- |
@@ -223,10 +227,13 @@ Four checks, one per daemon, and their ordering carries meaning; `sync` reports 
 | `pools`         | Hidden          | Port 8998 is listening                                                | —     |
 | `api`           | "API"           | Port 8999 is listening                                                | 45 s  |
 | `webui`         | "Web Interface" | Port 8080 is listening                                                | —     |
+| `dependencies`  | "Dependencies"  | Bitcoin's and the selected indexer's own health checks, every 30 s    | —     |
 | `sync`          | "Sync"          | The backend's `loadingIndicators` from `/api/v1/init-data`            | —     |
 | `external-node` | "External node" | `getblockchaininfo` and `getindexinfo` over the configured `CORE_RPC` | 30 s  |
 
-**`sync` is the only place a user can see the backend working.** The API is ready as soon as it listens, and everything after that — loading the mempool from Bitcoin, indexing blocks missed while the service was stopped, indexing daily and weekly hashrates — runs behind a green `api` check. `sync` waits for the first progress snapshot, then reads the backend's own counters and reports `loading` with each unfinished task's percentage ("Indexing blocks: 42%") until all four reach 100. The optional indexing toggles' backfills have no counter upstream, so they do not appear here; their progress is in the log at debug priority.
+**Mempool waits for Bitcoin and its indexer before it starts anything.** While Bitcoin on this server, or a local Fulcrum or Electrs, is not running with its declared health checks passing (running and synced), `main` starts no daemon and shows only `dependencies` ("Waiting for Fulcrum to finish starting and syncing"); once they pass, it restarts into the normal startup. That keeps Mempool's own startup burst off the drive while Bitcoin and the indexer do their heaviest work, such as after a server reboot. It gates the start only: a dependency that dips later does not stop a running Mempool. An external node or Electrum server is not gated, and neither is Lightning or Tor.
+
+**`sync` is the only place a user can see the backend working.** The API is ready as soon as it listens, and everything after that — loading the mempool from Bitcoin, indexing blocks missed while the service was stopped, indexing daily and weekly hashrates — runs behind a green `api` check. `sync` waits for the first progress snapshot, then reads the backend's own counters and reports `loading` with each unfinished task's name until all four reach 100, adding a percentage ("Indexing blocks: 42%") only once the counter has moved: upstream often holds a counter at 0 until its task is done, and a percentage that never rises would claim progress it is not reporting. The optional indexing toggles' backfills have no counter upstream, so they do not appear here; their progress is in the log at debug priority.
 
 **`external-node` stands in for the local dependency's checks.** With Bitcoin on this server, StartOS reports the node through the `bitcoind` dependency's `bitcoind` and `sync-progress` checks. An external node has no dependency, so `startos/externalNode.ts` asks it directly with the entered credentials and names the cause when something is wrong: unreachable (host, port, `rpcbind`), credentials rejected (HTTP 401), access denied (HTTP 403: `rpcallowip` or `rpcwhitelist`), pruned, no `txindex`, index still building (with its height), chain still syncing (with the percentage). A missing `txindex` is a configuration failure even during initial block download; sync progress is shown only after the required index exists. Only a synced node with a built transaction index reports success, with the node's height. The check is created by a factory that returns `null` when the node is local, so it does not appear at all then.
 
@@ -259,7 +266,8 @@ Only configuration is backed up — `sdk.Backups.ofVolumes('config', 'startos')`
 9. **Bundled mining pool data goes stale between releases.** The snapshot is imported once, on the first start of an unseeded database; after that upstream's `AUTOMATIC_POOLS_UPDATE` is off, so a newer snapshot in a later package release is logged as available and not applied — the same behaviour a GitHub-sourced install has always had.
 10. **The backend drives the CPU up in short, heavy bursts for as long as it runs**, idle or not, even at the enforced 30 s poll: every poll re-reads the whole mempool from Bitcoin and rebuilds the projected blocks, and every new block triggers a full rebuild.
 11. **Every start after downtime re-indexes the blocks it missed**, up to the 2016-block window (about two weeks). It reads each of those blocks from Bitcoin and writes it into the database, which keeps the drive busy and hot for several minutes, and longer for a longer gap; the `sync` check shows its progress. Upstream's 11000-block default made a long gap cost twenty minutes or more of sustained disk work. Stopping Mempool between uses therefore trades idle CPU for a disk-heavy catch-up at every start.
-12. **Block summaries, Goggles and Block Audit are unavailable.** The summaries backfill fetches every transaction of every block from Bitcoin, one RPC call at a time: measured on a Server Pure it indexed about one block every 20 seconds, held Bitcoin at 45–65 MB/s of drive reads and the drive's controller at 80–92 °C, and needed about 11 hours for two weeks of blocks (twelve days for upstream's window). Goggles and Block Audit are built on those summaries. All three are held off, so the expected-versus-actual block views, the Goggles filters on past blocks and the audit results are empty.
+12. **Block summaries are expensive, and Goggles and Block Audit need them.** The summaries backfill fetches every transaction of every block from Bitcoin, one RPC call at a time: measured on a Server Pure it indexed about one block every 20 seconds, held Bitcoin at 45–65 MB/s of drive reads and the drive's controller at 80–92 °C, and needed about 11 hours for two weeks of blocks; each new block then adds about a minute. Configure offers it off by default with that warning, and offers Goggles and Block Audit only once it is on.
+13. **Lightning costs a database burst at every start.** The first graph sync after a start, and each 12-hour refresh, write every node and channel into MariaDB; measured on a Server Pure with LND, that held the drive some 10 °C above its baseline for about ten minutes after a start, against about three with Lightning off.
 
 ---
 
@@ -307,11 +315,8 @@ dependencies:
 interfaces:
   webui: { type: ui, port: 8080 }
 actions:
-  - select-node
+  - configure
   - select-indexer
-  - enable-lightning
-  - indexing
-  - tor-proxy
   - clear-backend-cache # only-stopped
 tasks:
   - { action: select-indexer, severity: critical } # until a choice is made

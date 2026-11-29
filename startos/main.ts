@@ -6,6 +6,7 @@ import { rpcVolumeId } from 'bitcoin-core-startos/startos/utils'
 import { manifest as clnManifest } from 'cln-startos/startos/manifest'
 import { manifest as lndManifest } from 'lnd-startos/startos/manifest'
 import { configJson } from './fileModels/mempool-config.json'
+import { dependencies } from './dependencies'
 import { checkExternalNode } from './externalNode'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
@@ -13,6 +14,7 @@ import {
   apiPort,
   btcMountpoint,
   checkSync,
+  selectedIndexer,
   clnMountpoint,
   lndMountpoint,
   poolsPort,
@@ -59,6 +61,37 @@ export const main = sdk.setupMain(async ({ effects }) => {
   if (!config) throw new Error('Config file not found')
   const node = await selectedNode(effects)
 
+  // Bitcoin and the indexer do their heaviest disk work while starting; Mempool waits for them, so its own startup burst doesn't stack on theirs.
+  const indexer = await selectedIndexer(effects)
+  const waitingFor = async () => {
+    const deps = await dependencies.check(effects)
+    const ready = (id: 'bitcoind' | 'fulcrum' | 'electrs') =>
+      deps.runningSatisfied(id) && deps.healthCheckSatisfied(id)
+    if (node === 'bitcoind' && !ready('bitcoind'))
+      return i18n('Waiting for Bitcoin to finish starting and syncing')
+    if (indexer === 'fulcrum' && !ready('fulcrum'))
+      return i18n('Waiting for Fulcrum to finish starting and syncing')
+    if (indexer === 'electrs' && !ready('electrs'))
+      return i18n('Waiting for Electrs to finish starting and syncing')
+    return null
+  }
+  if (await waitingFor()) {
+    return sdk.Daemons.of(effects).addHealthCheck('dependencies', {
+      ready: {
+        display: i18n('Dependencies'),
+        gracePeriod: 0,
+        trigger: sdk.trigger.cooldownTrigger(30_000),
+        fn: async () => {
+          const message = await waitingFor()
+          if (message) return { result: 'loading', message }
+          await sdk.restart(effects)
+          return { result: 'success', message: null }
+        },
+      },
+      requires: [],
+    })
+  }
+
   // V8 old-space heap ceiling for the mempool backend, scaled to the RAM
   // StartOS grants service containers (host MemTotal less its own 1 GiB reserve).
   // This is a ceiling, not a reservation: the backend's steady-state heap sits
@@ -77,7 +110,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
   const RESERVED_MB = 6 * 1024
   const totalMB = Math.floor(totalmem() / (1024 * 1024))
   const effectiveMB = Math.max(0, totalMB - RESERVED_MB)
-  const anyIndexing = config.MEMPOOL.CPFP_INDEXING
+  const anyIndexing =
+    config.MEMPOOL.BLOCKS_SUMMARIES_INDEXING || config.MEMPOOL.CPFP_INDEXING
   const backendMaxOldSpaceMB = anyIndexing
     ? Math.max(4096, Math.min(8192, Math.floor(effectiveMB / 2)))
     : Math.max(2048, Math.min(8192, Math.floor(effectiveMB / 3)))
@@ -92,13 +126,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
   if (anyIndexing) {
     console.info(
       i18n(
-        'Indexing is enabled. If a historical backfill is still incomplete it will resume now and may run for several minutes. Intermittent 503 retry errors from Bitcoin during the backfill are expected and non-fatal. Avoid restarting the service — restarts interrupt the backfill and delay completion.',
+        'Indexing is enabled. If a historical backfill is still incomplete it will resume now: minutes for CPFP indexing, many hours for block summaries. Intermittent 503 retry errors from Bitcoin during the backfill are expected and non-fatal. Avoid restarting the service — restarts interrupt the backfill and delay completion.',
       ),
     )
     if (config.MEMPOOL.STDOUT_LOG_MIN_PRIORITY !== 'debug') {
       console.info(
         i18n(
-          'Backfill progress is logged at debug priority and is hidden at the current log level, so the log may appear idle while indexing runs. To watch per-block progress, set Log Level to Debug in the Indexing action.',
+          'Backfill progress is logged at debug priority and is hidden at the current log level, so the log may appear idle while indexing runs. To watch per-block progress, set Log Level to Debug in the Configure action.',
         ),
       )
     }
@@ -141,7 +175,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   // The cookie is how the backend authenticates to the Bitcoin service on this
   // server. An external node is reached with the username and password the
-  // Bitcoin Node action collected, and is not a dependency to mount.
+  // Configure action collected, and is not a dependency to mount.
   if (node === 'bitcoind') {
     backendMounts = backendMounts.mountDependency<typeof bitcoinManifest>({
       dependencyId: 'bitcoind',

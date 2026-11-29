@@ -190,7 +190,12 @@ export async function checkSync() {
     return { result: 'loading' as const, message: i18n('Waiting for the API') }
   const busy = Object.entries(SYNC_TASKS)
     .filter(([task]) => (loadingIndicators[task] ?? 100) < 100)
-    .map(([task, label]) => `${i18n(label)}: ${loadingIndicators[task]}%`)
+    // Upstream often holds a counter at 0 until the task finishes, so 0 is not progress.
+    .map(([task, label]) =>
+      loadingIndicators[task] > 0
+        ? `${i18n(label)}: ${loadingIndicators[task]}%`
+        : i18n(label),
+    )
   return busy.length
     ? { result: 'loading' as const, message: busy.join(', ') }
     : { result: 'success' as const, message: i18n('Synced') }
