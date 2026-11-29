@@ -20,7 +20,7 @@ const lightningBackend = async (effects: T.Effects) => {
 }
 
 // Required in effect: Mempool cannot run without a node. Declared optional so
-// the Bitcoin Node action can swap in a node reached over RPC, at which point
+// the Configure action can swap in a node reached over RPC, at which point
 // the Bitcoin service on this server is not needed and must not be demanded.
 const bitcoind = sdk.Dependency.optional('bitcoind', {
   description: bitcoindDescription,

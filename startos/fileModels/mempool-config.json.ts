@@ -32,9 +32,8 @@ const mempoolSection = z.looseObject({
   MEMPOOL_BLOCKS_AMOUNT: z.literal(4).catch(4),
   // enforced: also the most a start re-indexes after downtime, so it stays small
   INDEXING_BLOCKS_AMOUNT: z.literal(2016).catch(2016),
-  // enforced: the summaries backfill fetches every transaction of every block one RPC at a time, hours of sustained drive reads; Goggles and Audit build on it
-  BLOCKS_SUMMARIES_INDEXING: z.literal(false).catch(false),
-  GOGGLES_INDEXING: z.literal(false).catch(false),
+  BLOCKS_SUMMARIES_INDEXING: z.boolean().catch(false),
+  GOGGLES_INDEXING: z.boolean().catch(false),
   USE_SECOND_NODE_FOR_MINFEE: z.boolean().catch(false),
   EXTERNAL_ASSETS: z.array(z.string()).catch([]),
   EXTERNAL_MAX_RETRY: z.number().catch(EXTERNAL_RETRY.EXTERNAL_MAX_RETRY),
@@ -43,7 +42,7 @@ const mempoolSection = z.looseObject({
     .catch(EXTERNAL_RETRY.EXTERNAL_RETRY_INTERVAL),
   USER_AGENT: z.string().catch('mempool'),
   // Upstream log priorities (backend/src/logger.ts); the wrapper supports the
-  // debug/info/warn/err subset the Indexing action exposes and
+  // debug/info/warn/err subset the Configure action exposes and
   // pins 'info' by default (upstream's in-source default is 'debug'). 'debug' is
   // the only level at which the CPFP backfill logs
   // per-block progress (issue #63).
@@ -56,7 +55,7 @@ const mempoolSection = z.looseObject({
   POOLS_JSON_URL: z.literal(poolsJsonUrl).catch(poolsJsonUrl),
   POOLS_JSON_TREE_URL: z.literal(poolsTreeUrl).catch(poolsTreeUrl),
   POOLS_UPDATE_DELAY: z.number().catch(604800),
-  AUDIT: z.literal(false).catch(false),
+  AUDIT: z.boolean().catch(false),
   RUST_GBT: z.boolean().catch(true),
   LIMIT_GBT: z.boolean().catch(false),
   CPFP_INDEXING: z.boolean().catch(false),
@@ -129,8 +128,9 @@ const lightningSection = z.looseObject({
   // configurable
   ENABLED: z.boolean().catch(false),
   BACKEND: z.enum(['lnd', 'cln']).catch('lnd'),
-  STATS_REFRESH_INTERVAL: z.number().catch(3600),
-  GRAPH_REFRESH_INTERVAL: z.number().catch(3600),
+  // enforced: each refresh rewrites the whole node and channel graph into MariaDB, a burst that heats the drive
+  STATS_REFRESH_INTERVAL: z.literal(43200).catch(43200),
+  GRAPH_REFRESH_INTERVAL: z.literal(43200).catch(43200),
   LOGGER_UPDATE_INTERVAL: z.number().catch(30),
   FORENSICS_INTERVAL: z.number().catch(43200),
   FORENSICS_RATE_LIMIT: z.number().catch(20),
