@@ -9,8 +9,6 @@ import {
   lndMacaroonPath,
   poolsJsonUrl,
   poolsTreeUrl,
-  PROFILES,
-  DEFAULT_PROFILE,
 } from '../utils'
 
 const mempoolSection = z.looseObject({
@@ -23,19 +21,20 @@ const mempoolSection = z.looseObject({
   HTTP_PORT: z.number().catch(8999),
   SPAWN_CLUSTER_PROCS: z.number().catch(0),
   API_URL_PREFIX: z.string().catch('/api/v1/'),
-  POLL_RATE_MS: z.number().catch(PROFILES[DEFAULT_PROFILE].POLL_RATE_MS),
+  // enforced: every poll re-reads the whole mempool and rebuilds the projection, so a home server polls slowly
+  POLL_RATE_MS: z.literal(30000).catch(30000),
   CACHE_DIR: z.string().catch('./cache'),
   CACHE_ENABLED: z.boolean().catch(true),
   CLEAR_PROTECTION_MINUTES: z.number().catch(20),
   RECOMMENDED_FEE_PERCENTILE: z.number().catch(50),
   BLOCK_WEIGHT_UNITS: z.number().catch(4000000),
   INITIAL_BLOCKS_AMOUNT: z.number().catch(8),
-  MEMPOOL_BLOCKS_AMOUNT: z
-    .number()
-    .catch(PROFILES[DEFAULT_PROFILE].MEMPOOL_BLOCKS_AMOUNT),
-  INDEXING_BLOCKS_AMOUNT: z.number().catch(52560),
-  BLOCKS_SUMMARIES_INDEXING: z.boolean().catch(false),
-  GOGGLES_INDEXING: z.boolean().catch(false),
+  MEMPOOL_BLOCKS_AMOUNT: z.literal(4).catch(4),
+  // enforced: also the most a start re-indexes after downtime, so it stays small
+  INDEXING_BLOCKS_AMOUNT: z.literal(2016).catch(2016),
+  // enforced: the summaries backfill fetches every transaction of every block one RPC at a time, hours of sustained drive reads; Goggles and Audit build on it
+  BLOCKS_SUMMARIES_INDEXING: z.literal(false).catch(false),
+  GOGGLES_INDEXING: z.literal(false).catch(false),
   USE_SECOND_NODE_FOR_MINFEE: z.boolean().catch(false),
   EXTERNAL_ASSETS: z.array(z.string()).catch([]),
   EXTERNAL_MAX_RETRY: z.number().catch(EXTERNAL_RETRY.EXTERNAL_MAX_RETRY),
@@ -44,9 +43,9 @@ const mempoolSection = z.looseObject({
     .catch(EXTERNAL_RETRY.EXTERNAL_RETRY_INTERVAL),
   USER_AGENT: z.string().catch('mempool'),
   // Upstream log priorities (backend/src/logger.ts); the wrapper supports the
-  // debug/info/warn/err subset the Indexing and Performance action exposes and
+  // debug/info/warn/err subset the Indexing action exposes and
   // pins 'info' by default (upstream's in-source default is 'debug'). 'debug' is
-  // the only level at which the block-summaries / goggles / CPFP backfill logs
+  // the only level at which the CPFP backfill logs
   // per-block progress (issue #63).
   STDOUT_LOG_MIN_PRIORITY: z
     .enum(['debug', 'info', 'warn', 'err'])
@@ -57,11 +56,12 @@ const mempoolSection = z.looseObject({
   POOLS_JSON_URL: z.literal(poolsJsonUrl).catch(poolsJsonUrl),
   POOLS_JSON_TREE_URL: z.literal(poolsTreeUrl).catch(poolsTreeUrl),
   POOLS_UPDATE_DELAY: z.number().catch(604800),
-  AUDIT: z.boolean().catch(false),
+  AUDIT: z.literal(false).catch(false),
   RUST_GBT: z.boolean().catch(true),
   LIMIT_GBT: z.boolean().catch(false),
   CPFP_INDEXING: z.boolean().catch(false),
-  DISK_CACHE_BLOCK_INTERVAL: z.number().catch(6),
+  // enforced: each save serializes the whole mempool, so it runs every ~6 h rather than upstream's hourly
+  DISK_CACHE_BLOCK_INTERVAL: z.literal(36).catch(36),
   MAX_PUSH_TX_SIZE_WEIGHT: z.number().catch(4000000),
   ALLOW_UNREACHABLE: z.boolean().catch(true),
   PRICE_UPDATES_PER_HOUR: z.number().catch(1),

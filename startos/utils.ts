@@ -4,6 +4,7 @@ import { rpcHostId, rpcPort } from 'bitcoin-core-startos/startos/utils'
 import { controlHostId, restPort } from 'lnd-startos/startos/interfaces'
 import { socksHostId, socksPort } from 'tor-startos/startos/utils'
 import { storeJson } from './fileModels/store.json'
+import { i18n } from './i18n'
 import { sdk } from './sdk'
 
 export const randomPassword = {
@@ -160,25 +161,37 @@ export const electrumBridge = (effects: T.Effects, indexer: Indexer) => {
     .const()
 }
 
-// Performance profile presets. POLL_RATE_MS is the main-loop period;
-// MEMPOOL_BLOCKS_AMOUNT is the depth of the Rust GBT projection. Both
-// scale backend CPU roughly linearly. Single source of truth — referenced
-// by the file model defaults, the migration, and the action.
-export type PerformanceProfile = 'low-cpu' | 'balanced' | 'responsive'
-
-export const PROFILES: Record<
-  PerformanceProfile,
-  { POLL_RATE_MS: number; MEMPOOL_BLOCKS_AMOUNT: number }
-> = {
-  'low-cpu': { POLL_RATE_MS: 8000, MEMPOOL_BLOCKS_AMOUNT: 4 },
-  balanced: { POLL_RATE_MS: 4000, MEMPOOL_BLOCKS_AMOUNT: 6 },
-  responsive: { POLL_RATE_MS: 2000, MEMPOOL_BLOCKS_AMOUNT: 8 },
-}
-
-export const DEFAULT_PROFILE: PerformanceProfile = 'low-cpu'
-
 // totalmem() is the service-container share, not host RAM: StartOS caps it 1 GiB
 // below MemTotal, so a 16 GB device reports ~14.6 GiB — less with an iGPU carve-out.
 export const LOW_RAM_BYTES = 12 * 1024 ** 3
 
 export const isLowRam = () => totalmem() < LOW_RAM_BYTES
+
+// The backend's own progress counters (`loadingIndicators`) for the work that runs behind a healthy API.
+const SYNC_TASKS = {
+  mempool: 'Loading the mempool',
+  'block-indexing': 'Indexing blocks',
+  'daily-hashrate-indexing': 'Indexing daily hashrates',
+  'weekly-hashrate-indexing': 'Indexing weekly hashrates',
+} as const
+
+/** Reports loading until the backend publishes its first progress snapshot. */
+export async function checkSync() {
+  const res = await fetch(`http://127.0.0.1:${apiPort}/api/v1/init-data`, {
+    signal: AbortSignal.timeout(5_000),
+  }).catch(() => null)
+  const data = res?.ok
+    ? ((await res.json().catch(() => null)) as {
+        loadingIndicators?: Record<string, number>
+      } | null)
+    : null
+  const loadingIndicators = data?.loadingIndicators
+  if (!loadingIndicators)
+    return { result: 'loading' as const, message: i18n('Waiting for the API') }
+  const busy = Object.entries(SYNC_TASKS)
+    .filter(([task]) => (loadingIndicators[task] ?? 100) < 100)
+    .map(([task, label]) => `${i18n(label)}: ${loadingIndicators[task]}%`)
+  return busy.length
+    ? { result: 'loading' as const, message: busy.join(', ') }
+    : { result: 'success' as const, message: i18n('Synced') }
+}
