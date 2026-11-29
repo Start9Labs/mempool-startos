@@ -46,16 +46,31 @@ export const watchHosts = sdk.setupOnInit(async (effects, _) => {
   const electrumInPlace = !!electrum || indexer === 'external'
   const lndRest = lndEnabled ? await lndRestBridge(effects) : null
 
-  await configJson.merge(
+  await configJson.update(
     effects,
-    {
-      ...(bitcoind && { CORE_RPC: hostPort(bitcoind) }),
-      MEMPOOL: { BACKEND: electrumInPlace ? 'electrum' : 'none' },
-      ...(electrum && {
-        ELECTRUM: { ...hostPort(electrum), TLS_ENABLED: false },
-      }),
-      ...(lndRest && { LND: { REST_API_URL: `https://${lndRest}` } }),
-    },
+    (current) =>
+      current && {
+        ...current,
+        // External RPC addresses remain user-owned during in-flight node changes.
+        ...(bitcoind &&
+          current.CORE_RPC.COOKIE && {
+            CORE_RPC: { ...current.CORE_RPC, ...hostPort(bitcoind) },
+          }),
+        MEMPOOL: {
+          ...current.MEMPOOL,
+          BACKEND: electrumInPlace ? 'electrum' : 'none',
+        },
+        ...(electrum && {
+          ELECTRUM: {
+            ...current.ELECTRUM,
+            ...hostPort(electrum),
+            TLS_ENABLED: false,
+          },
+        }),
+        ...(lndRest && {
+          LND: { ...current.LND, REST_API_URL: `https://${lndRest}` },
+        }),
+      },
     { allowWriteAfterConst: true },
   )
 })

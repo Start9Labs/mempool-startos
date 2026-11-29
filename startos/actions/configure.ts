@@ -229,14 +229,11 @@ export const configure = sdk.Action.withInput(
     }
   },
 
-  // An external node's address and credentials go straight into CORE_RPC, which
-  // init/watchHosts then leaves alone; this server's Bitcoin restores cookie auth.
+  // An external node's address and credentials go straight into CORE_RPC, which init/watchHosts then leaves alone.
   async ({ effects, input }) => {
     const external = input.node.selection === 'external' && input.node.value
-    await storeJson.merge(effects, {
-      node: external ? 'external' : 'bitcoind',
-      torProxy: input.torProxy,
-    })
+    const leavingExternal =
+      !external && (await selectedNode(effects)) === 'external'
     await configJson.merge(effects, {
       CORE_RPC: external
         ? {
@@ -246,7 +243,13 @@ export const configure = sdk.Action.withInput(
             PASSWORD: external.password,
             COOKIE: false,
           }
-        : { USERNAME: '', PASSWORD: '', COOKIE: true },
+        : {
+            // The external host must go before cookie auth returns, or the cookie is sent there until init writes the local address.
+            ...(leavingExternal && { HOST: undefined }),
+            USERNAME: '',
+            PASSWORD: '',
+            COOKIE: true,
+          },
       LIGHTNING:
         input.lightning === 'none'
           ? { ENABLED: false }
@@ -269,6 +272,11 @@ export const configure = sdk.Action.withInput(
         STDOUT_LOG_MIN_PRIORITY: input.STDOUT_LOG_MIN_PRIORITY,
       },
       STATISTICS: { ENABLED: input.STATISTICS_ENABLED },
+    })
+    // After CORE_RPC, so the address init writes for a newly chosen local node isn't overwritten.
+    await storeJson.merge(effects, {
+      node: external ? 'external' : 'bitcoind',
+      torProxy: input.torProxy,
     })
   },
 )
