@@ -69,7 +69,7 @@ const mempoolSection = z.looseObject({
 })
 
 const coreRpcSection = z.looseObject({
-  // Resolved to bitcoind's LXC-bridge address at runtime (see init/watchHosts);
+  // Resolved to bitcoind's address at runtime (see init/watchHosts);
   // absent until bitcoind resolves — no fake placeholder is written.
   HOST: z.string().optional().catch(undefined),
   PORT: z.number().catch(8332),
@@ -85,10 +85,10 @@ const coreRpcSection = z.looseObject({
 })
 
 const electrumSection = z.looseObject({
-  // The selected indexer's LXC-bridge address, resolved at runtime (see
+  // The selected indexer's address, resolved at runtime (see
   // init/watchHosts); absent until the indexer resolves — no fake placeholder
   // is written. Which indexer is selected is StartOS state kept in store.json,
-  // not here (HOST is the same bridge IP whichever indexer is chosen).
+  // not here (HOST is the same bridge address whichever indexer is chosen).
   HOST: z.string().optional().catch(undefined),
   PORT: z.number().optional().catch(50001),
   TLS_ENABLED: z.boolean().optional().catch(false),
@@ -140,7 +140,7 @@ const lndSection = z.looseObject({
   // enforced
   TLS_CERT_PATH: z.literal(lndCertPath).catch(lndCertPath),
   MACAROON_PATH: z.literal(lndMacaroonPath).catch(lndMacaroonPath),
-  // Resolved to LND's LXC-bridge REST address at runtime (see init/watchHosts);
+  // Resolved to LND's REST address at runtime (see init/watchHosts);
   // absent until LND resolves — no fake placeholder is written.
   REST_API_URL: z.string().optional().catch(undefined),
   // configurable
@@ -155,7 +155,7 @@ const clightningSection = z.looseObject({
 })
 
 const socks5ProxySection = z.looseObject({
-  // Resolved to tor's LXC-bridge SOCKS address at runtime (see
+  // Resolved to tor's SOCKS address at runtime (see
   // init/watchTorProxy); absent while the proxy is off or tor is uninstalled —
   // no fake placeholder is written, since anonymizing traffic must never be
   // dialed at an address that isn't tor. Whether the user wants the proxy is

@@ -204,7 +204,7 @@ export const configure = sdk.Action.withInput(
           ? {
               selection: 'external' as const,
               value: {
-                host: CORE_RPC.HOST ?? '',
+                host: CORE_RPC.HOST,
                 port: CORE_RPC.PORT,
                 username: CORE_RPC.USERNAME,
                 password: CORE_RPC.PASSWORD,

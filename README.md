@@ -103,7 +103,7 @@ These defaults depart from upstream's:
 | `MEMPOOL.EXTERNAL_MAX_RETRY` / `_RETRY_INTERVAL` | 3 / 5 s  | 1 / 0 s            | One attempt made a momentary blip indistinguishable from an outage, and left Tor's per-retry circuit rotation with no second circuit to try |
 | `MEMPOOL.POOLS_JSON_URL` / `_TREE_URL`           | loopback | GitHub             | The bundled snapshot, so no start needs the network and no boot reaches out to `api.github.com`                                             |
 
-`SOCKS5PROXY` is wired to Tor's SOCKS bridge address (`<osIp>:9050`) and off until you turn it on — see [Configure](#configure). While it is off, no `HOST` is written at all rather than a placeholder, because anonymizing traffic must never be dialled at an address that is not Tor.
+`SOCKS5PROXY` is wired to Tor's SOCKS bridge address (`startos.internal:9050`) and off until you turn it on — see [Configure](#configure). While it is off, no `HOST` is written at all rather than a placeholder, because anonymizing traffic must never be dialled at an address that is not Tor.
 
 ## Dependencies
 

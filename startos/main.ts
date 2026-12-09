@@ -160,13 +160,13 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   let backendMounts = sdk.Mounts.of()
     .mountVolume({
-      volumeId: 'cache',
+      volume: sdk.volumes.cache,
       subpath: null,
       mountpoint: '/backend/cache',
       readonly: false,
     })
     .mountVolume({
-      volumeId: 'config',
+      volume: sdk.volumes.config,
       subpath: 'mempool-config.json',
       mountpoint: '/backend/mempool-config.json',
       readonly: true,
@@ -245,7 +245,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     effects,
     { imageId: 'mariadb' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'db',
+      volume: sdk.volumes.db,
       subpath: null,
       mountpoint: '/var/lib/mysql',
       readonly: false,

@@ -1,18 +1,13 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '3.3.2:11',
+  version: '3.3.2:12',
   releaseNotes: {
-    en_US:
-      'Mempool is much lighter on your server and its drive. It polls Bitcoin every 30 seconds, after time off it indexes at most about two weeks of missed blocks, Lightning data refreshes every 12 hours, and a new Sync health check shows its progress. There is no longer a performance setting. All settings are now on a single Configure action: the Bitcoin node, the Lightning node, Tor for external requests, indexing, statistics and the log level. Block Summaries Indexing is off by default and warns about its drive load; Goggles and Block Audit appear once it is on. Mempool also waits for Bitcoin and your indexer to finish starting and syncing before it starts. Select Indexer and Clear Backend Cache remain separate actions.',
-    es_ES:
-      'Mempool es mucho más ligero para su servidor y su disco. Consulta a Bitcoin cada 30 segundos, tras un tiempo detenido indexa como máximo unas dos semanas de bloques perdidos, los datos de Lightning se actualizan cada 12 horas y una nueva comprobación de estado, Sincronización, muestra su progreso. Ya no hay ajuste de rendimiento. Todos los ajustes están ahora en una sola acción, Configurar: el nodo de Bitcoin, el nodo Lightning, Tor para las solicitudes externas, la indexación, las estadísticas y el nivel de registro. La indexación de resúmenes de bloques está desactivada por defecto y advierte de su carga sobre el disco; Goggles y la auditoría de bloques aparecen al activarla. Mempool también espera a que Bitcoin y su indexador terminen de arrancar y sincronizarse antes de arrancar. Seleccionar indexador y Borrar caché del backend siguen siendo acciones separadas.',
-    de_DE:
-      'Mempool belastet Ihren Server und sein Laufwerk viel weniger. Es fragt Bitcoin alle 30 Sekunden ab, indexiert nach einer Pause höchstens etwa zwei Wochen verpasster Blöcke, Lightning-Daten werden alle 12 Stunden aktualisiert, und eine neue Statusprüfung, Synchronisierung, zeigt den Fortschritt. Es gibt keine Leistungseinstellung mehr. Alle Einstellungen liegen jetzt in einer einzigen Aktion, Konfigurieren: Bitcoin-Knoten, Lightning-Knoten, Tor für externe Anfragen, Indexierung, Statistiken und Protokollstufe. Das Indexieren von Blockzusammenfassungen ist standardmäßig aus und warnt vor der Laufwerkslast; Goggles und Block-Audit erscheinen, sobald es eingeschaltet ist. Mempool wartet außerdem, bis Bitcoin und Ihr Indexer fertig gestartet und synchronisiert sind, bevor es startet. Indexer auswählen und Backend-Cache leeren bleiben eigene Aktionen.',
-    pl_PL:
-      'Mempool znacznie mniej obciąża twój serwer i jego dysk. Odpytuje Bitcoina co 30 sekund, po przerwie indeksuje najwyżej około dwóch tygodni pominiętych bloków, dane Lightning odświeżają się co 12 godzin, a nowe sprawdzenie stanu, Synchronizacja, pokazuje postęp. Nie ma już ustawienia wydajności. Wszystkie ustawienia znajdują się teraz w jednej akcji, Konfiguruj: węzeł Bitcoin, węzeł Lightning, Tor dla zapytań zewnętrznych, indeksowanie, statystyki i poziom logowania. Indeksowanie podsumowań bloków jest domyślnie wyłączone i ostrzega o obciążeniu dysku; Goggles i audyt bloków pojawiają się po jego włączeniu. Mempool czeka też, aż Bitcoin i twój indekser zakończą uruchamianie i synchronizację, zanim sam wystartuje. Wybierz indekser i Wyczyść pamięć podręczną backendu pozostają osobnymi akcjami.',
-    fr_FR:
-      "Mempool est bien plus léger pour votre serveur et son disque. Il interroge Bitcoin toutes les 30 secondes, après une période d'arrêt il indexe au plus environ deux semaines de blocs manqués, les données Lightning se rafraîchissent toutes les 12 heures, et un nouveau contrôle d'état, Synchronisation, en montre la progression. Il n'y a plus de réglage de performances. Tous les réglages sont désormais dans une seule action, Configurer : le nœud Bitcoin, le nœud Lightning, Tor pour les requêtes externes, l'indexation, les statistiques et le niveau de journalisation. L'indexation des résumés de blocs est désactivée par défaut et avertit de sa charge sur le disque ; Goggles et l'audit de blocs apparaissent une fois activée. Mempool attend aussi que Bitcoin et votre indexeur aient fini de démarrer et de se synchroniser avant de démarrer. Sélectionner l'indexeur et Vider le cache du backend restent des actions distinctes.",
+    en_US: 'This release requires StartOS 0.4.3 or later.',
+    es_ES: 'Esta versión requiere StartOS 0.4.3 o posterior.',
+    de_DE: 'Diese Version erfordert StartOS 0.4.3 oder neuer.',
+    pl_PL: 'Ta wersja wymaga StartOS 0.4.3 lub nowszego.',
+    fr_FR: 'Cette version nécessite StartOS 0.4.3 ou une version ultérieure.',
   },
   migrations: {
     down: IMPOSSIBLE,
