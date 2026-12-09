@@ -27,10 +27,11 @@ export const btcMountpoint = '/mnt/bitcoind'
 export const lndMountpoint = '/mnt/lnd'
 export const clnMountpoint = '/mnt/cln'
 
+/** The published chain includes the StartOS root CA for REST. */
 export const lndCertPath = `${lndMountpoint}/tls.cert`
 export const lndMacaroonPath = `${lndMountpoint}/readonly.macaroon`
 
-/** A bridge address is always `<ipv4>:<port>`; split it into a HOST/PORT pair. */
+/** A bridge address is always `startos.internal:<port>`; split it into a HOST/PORT pair. */
 export const hostPort = (addr: string) => {
   const i = addr.lastIndexOf(':')
   return { HOST: addr.slice(0, i), PORT: Number(addr.slice(i + 1)) }
@@ -59,7 +60,7 @@ export const poolsJsonUrl = `http://127.0.0.1:${poolsPort}/pools-v2.json`
 export const poolsTreeUrl = `http://127.0.0.1:${poolsPort}/tree`
 
 /**
- * bitcoind's RPC bridge address (`<osIp>:8332`) for mempool-config's `CORE_RPC`,
+ * bitcoind's RPC bridge address (`startos.internal:8332`) for mempool-config's `CORE_RPC`,
  * replacing `bitcoind.startos:8332`. `null` while bitcoind is absent — the
  * caller then omits `CORE_RPC` rather than writing a fake address; the
  * `.const()` heals with the real address when bitcoind reappears.
@@ -74,12 +75,7 @@ export const bitcoindRpcBridge = (effects: T.Effects) =>
     })
     .const()
 
-/**
- * LND's REST bridge address (`<osIp>:8080`), the base for `LND.REST_API_URL`.
- * LND terminates its own TLS against the mounted `tls.cert`, so the caller
- * prefixes `https://`. `null` until LND's REST binding publishes at
- * wallet-unlock — the caller then omits `LND` rather than writing a fake URL.
- */
+/** LND's proxy-terminated REST bridge address. Null until the binding exists. */
 export const lndRestBridge = (effects: T.Effects) =>
   sdk.host
     .getBridgeAddress(effects, {
@@ -90,7 +86,7 @@ export const lndRestBridge = (effects: T.Effects) =>
     .const()
 
 /**
- * Tor's SOCKS bridge address (`<osIp>:9050`) for mempool-config's `SOCKS5PROXY`.
+ * Tor's SOCKS bridge address (`startos.internal:9050`) for mempool-config's `SOCKS5PROXY`.
  * No `fallbackPort`: this proxy anonymizes every external request the backend
  * makes, so when tor is absent the helper resolves `null` and the caller writes
  * no proxy rather than leaking the traffic to a dead port. The `.const()` heals
@@ -145,7 +141,7 @@ export async function selectedIndexer(
 
 /**
  * The selected indexer's plaintext (non-TLS) Electrum bridge address
- * (`<osIp>:50001`), replacing `<indexer>.startos:50001`. `null` while the
+ * (`startos.internal:50001`), replacing `<indexer>.startos:50001`. `null` while the
  * indexer is absent — the caller then writes `MEMPOOL.BACKEND: 'none'` and omits
  * `ELECTRUM.HOST`/`PORT`; the `.const()` heals when it reappears.
  */

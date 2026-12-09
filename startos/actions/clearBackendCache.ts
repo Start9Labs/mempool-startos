@@ -24,7 +24,7 @@ export const clearBackendCache = sdk.Action.withoutInput(
       effects,
       { imageId: 'backend' },
       sdk.Mounts.of().mountVolume({
-        volumeId: 'cache',
+        volume: sdk.volumes.cache,
         subpath: null,
         mountpoint: '/backend/cache',
         readonly: false,

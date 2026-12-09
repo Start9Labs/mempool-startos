@@ -89,7 +89,7 @@ export const selectIndexer = sdk.Action.withInput(
       indexer: {
         selection: 'external' as const,
         value: {
-          host: electrum?.HOST ?? '',
+          host: electrum?.HOST,
           port: electrum?.PORT ?? 50001,
           tls: electrum?.TLS_ENABLED ?? false,
         },
@@ -98,7 +98,7 @@ export const selectIndexer = sdk.Action.withInput(
   },
 
   // the execution function. Record the choice in StartOS state; for an indexer
-  // on this server, init/watchHosts resolves its LXC-bridge address into
+  // on this server, init/watchHosts resolves its address into
   // ELECTRUM.HOST/PORT next start. An external server's address goes straight
   // into ELECTRUM, which watchHosts then leaves alone.
   async ({ effects, input }) => {
