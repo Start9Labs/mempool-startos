@@ -1,5 +1,5 @@
 import { lookup } from 'dns/promises'
-import { rm } from 'fs/promises'
+import { unlinkSync } from 'fs'
 import { totalmem } from 'os'
 import { manifest as bitcoinManifest } from 'bitcoin-core-startos/startos/manifest'
 import { rpcVolumeId } from 'bitcoin-core-startos/startos/utils'
@@ -81,10 +81,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
         display: i18n('Dependencies'),
         gracePeriod: 0,
         trigger: sdk.trigger.cooldownTrigger(30_000),
-        fn: async () => {
+        fn: async (signal) => {
           const message = await waitingFor()
           if (message) return { result: 'loading', message }
-          await sdk.restart(effects)
+          if (!signal.aborted) await sdk.restart(effects)
           return { result: 'success', message: null }
         },
       },
@@ -329,7 +329,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         ready: {
           gracePeriod: 45_000,
           display: i18n('API'),
-          fn: async () => {
+          fn: async (signal) => {
             const res = await sdk.healthCheck.checkPortListening(
               effects,
               apiPort,
@@ -339,10 +339,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
               },
             )
             // Every launch writes a fresh sentinel, including the relaunches Daemons makes within one run.
-            if (res.result === 'success')
-              await rm(sdk.volumes.cache.subpath(BOOT_SENTINEL_NAME), {
-                force: true,
-              }).catch(() => {})
+            // A stopped check must not remove the next launch's sentinel.
+            if (res.result === 'success' && !signal.aborted) {
+              try {
+                unlinkSync(sdk.volumes.cache.subpath(BOOT_SENTINEL_NAME))
+              } catch {}
+            }
             return res
           },
         },

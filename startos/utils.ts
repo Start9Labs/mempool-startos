@@ -27,6 +27,7 @@ export const btcMountpoint = '/mnt/bitcoind'
 export const lndMountpoint = '/mnt/lnd'
 export const clnMountpoint = '/mnt/cln'
 
+/** The published chain includes the StartOS root CA for REST. */
 export const lndCertPath = `${lndMountpoint}/tls.cert`
 export const lndMacaroonPath = `${lndMountpoint}/readonly.macaroon`
 
@@ -74,12 +75,7 @@ export const bitcoindRpcBridge = (effects: T.Effects) =>
     })
     .const()
 
-/**
- * LND's REST bridge address (`startos.internal:8080`), the base for `LND.REST_API_URL`.
- * LND terminates its own TLS against the mounted `tls.cert`, so the caller
- * prefixes `https://`. `null` until LND's REST binding publishes at
- * wallet-unlock — the caller then omits `LND` rather than writing a fake URL.
- */
+/** LND's proxy-terminated REST bridge address. Null until the binding exists. */
 export const lndRestBridge = (effects: T.Effects) =>
   sdk.host
     .getBridgeAddress(effects, {
