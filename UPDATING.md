@@ -20,7 +20,7 @@ curl -fsSL "https://hub.docker.com/v2/repositories/mempool/frontend/tags/v<new v
 curl -fsSL "https://hub.docker.com/v2/repositories/mempool/backend/tags/v<new version>"
 ```
 
-The current pins live in `startos/manifest/index.ts` at `images.frontend.source.dockerTag` and `images.backend.source.dockerBuild.buildArgs.IMAGE` (the base `backend.Dockerfile` builds on). They are always the same tag and are bumped in lockstep.
+The current pins live in `startos/manifest/index.ts` at `images.frontend.source.dockerTag` and `images.backend.source.dockerTag`. They are always the same tag and are bumped in lockstep.
 
 ### MariaDB
 
@@ -39,11 +39,9 @@ The current pin lives in `startos/manifest/index.ts` at `images.mariadb.source.d
 In `startos/manifest/index.ts`, set both tags to the new Mempool release (same value in both places):
 
 - `images.frontend.source.dockerTag` → `mempool/frontend:v<new version>`
-- `images.backend.source.dockerBuild.buildArgs.IMAGE` → `mempool/backend:v<new version>`
+- `images.backend.source.dockerTag` → `mempool/backend:v<new version>`
 
-**Check the backend image's Node.js.** `backend.Dockerfile` replaces upstream's nodesource Node with `node:26.15.0-bookworm-slim`, and its build fails unless `node --version` matches. Read the `nodejs=` pin in `docker/backend/Dockerfile` at the new tag: once it is 26.15.0 or later (or the December 2026 release or later of a newer line), drop the two lines that copy and check `node` (the `ws` stage builds from that stage, so the stage goes only with it). When neither replacement is left, delete `backend.Dockerfile`, put `source: { dockerTag: 'mempool/backend:v<new version>' }` back in the manifest, and remove the README's layer sentence and table entry. Until then, keep the layer; if upstream moves to a different Node major that is still unpatched, retarget the `node` stage to that major's patched release instead.
-
-**Check the backend image's `ws`.** Once `backend/package-lock.json` at the new tag resolves `node_modules/ws` to 8.23.3 or later, drop the `ws` stage and all three final-stage instructions that remove, copy, and check `ws`. Until then, keep the replacement and verify on every upstream bump that the backend still loads `ws` from `/backend/package/node_modules/ws`. The post-copy version assert checks the replacement at that path; it does not detect upstream dependency-layout changes.
+**Check the backend image's Node.js.** Read the `nodejs=` pin in `docker/backend/Dockerfile` at the new tag and confirm it carries Node.js's latest security release for its major line; `docker run --rm --entrypoint node mempool/backend:v<new version> --version` shows what the image ships. When no upstream release does, overlay the official build on upstream's image rather than building our own: a `backend.Dockerfile` that builds `FROM ${IMAGE}`, runs `COPY --from=node:<patched version>-bookworm-slim@sha256:<digest> /usr/local/bin/node /usr/bin/node` (upstream's runtime is glibc), and asserts `node --version` at build time, wired in through `dockerBuild` in the manifest. Remove it once upstream ships the fix.
 
 Then [refresh the bundled mining pool snapshot](#refreshing-the-bundled-mining-pool-snapshot) — nothing derives it from the image tags, so it moves only when someone moves it.
 
