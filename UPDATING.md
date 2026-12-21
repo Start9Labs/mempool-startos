@@ -41,6 +41,8 @@ In `startos/manifest/index.ts`, set both tags to the new Mempool release (same v
 - `images.frontend.source.dockerTag` → `mempool/frontend:v<new version>`
 - `images.backend.source.dockerTag` → `mempool/backend:v<new version>`
 
+**Check the backend image's Node.js.** Read the `nodejs=` pin in `docker/backend/Dockerfile` at the new tag and confirm it carries Node.js's latest security release for its major line; `docker run --rm --entrypoint node mempool/backend:v<new version> --version` shows what the image ships. When no upstream release does, overlay the official build on upstream's image rather than building our own: a `backend.Dockerfile` that builds `FROM ${IMAGE}`, runs `COPY --from=node:<patched version>-bookworm-slim@sha256:<digest> /usr/local/bin/node /usr/bin/node` (upstream's runtime is glibc), and asserts `node --version` at build time, wired in through `dockerBuild` in the manifest. Remove it once upstream ships the fix.
+
 Then [refresh the bundled mining pool snapshot](#refreshing-the-bundled-mining-pool-snapshot) — nothing derives it from the image tags, so it moves only when someone moves it.
 
 **Recheck the frontend settings that keep the browser off `mempool.space`.** `docker/frontend/entrypoint.sh` must still read `SERVICES_API` and `ACCELERATOR_BUTTON`; a rename sends the browser back to `mempool.space` without failing anything. Grep `frontend/src` for `SERVICES_API` too: a consumer that parses it with `new URL()` throws on the relative path. `getSimpleProofs$` already does, reached only from custom-dashboard widgets this package doesn't configure.
