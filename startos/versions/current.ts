@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '3.3.2:14',
+  version: '3.3.3:0',
   releaseNotes: {
     en_US:
-      'Security update. Fixes TLS and HTTP vulnerabilities in the backend and two WebSocket flaws that could crash Mempool or exhaust its memory.',
+      'Updated Mempool to 3.3.3, a maintenance release with security updates to Node.js, nginx and the backend’s dependencies. Full changes: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     es_ES:
-      'Actualización de seguridad. Corrige vulnerabilidades de TLS y HTTP en el backend y dos fallos de WebSocket que podían provocar la caída de Mempool o agotar su memoria.',
+      'Mempool actualizado a 3.3.3, una versión de mantenimiento con actualizaciones de seguridad de Node.js, nginx y las dependencias del backend. Cambios completos: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     de_DE:
-      'Sicherheitsupdate. Behebt TLS- und HTTP-Sicherheitslücken im Backend sowie zwei WebSocket-Schwachstellen, die Mempool zum Absturz bringen oder seinen Arbeitsspeicher aufbrauchen konnten.',
+      'Mempool auf 3.3.3 aktualisiert, eine Wartungsversion mit Sicherheitsupdates für Node.js, nginx und die Abhängigkeiten des Backends. Alle Änderungen: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     pl_PL:
-      'Aktualizacja bezpieczeństwa. Usuwa luki w TLS i HTTP w backendzie oraz dwie luki WebSocket, które mogły spowodować awarię usługi Mempool lub wyczerpanie jej pamięci.',
+      'Zaktualizowano Mempool do wersji 3.3.3 – wydania serwisowego z poprawkami bezpieczeństwa Node.js, nginx i zależności backendu. Pełna lista zmian: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     fr_FR:
-      'Mise à jour de sécurité. Corrige des failles TLS et HTTP dans le backend, ainsi que deux failles WebSocket qui pouvaient faire planter Mempool ou épuiser sa mémoire.',
+      'Mempool mis à jour vers 3.3.3, une version de maintenance apportant des correctifs de sécurité à Node.js, nginx et aux dépendances du backend. Modifications complètes : https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
   },
   migrations: {
     down: IMPOSSIBLE,

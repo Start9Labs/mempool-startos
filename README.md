@@ -35,11 +35,11 @@
 
 ## Image and Container Runtime
 
-Three upstream images run as four daemons in a fixed order. `mempool/backend` is built through `backend.Dockerfile`, a temporary layer that replaces its Node.js 26.12.1 with the official 26.15.0 build, which carries the December 2026 Node.js security fixes, and its `ws` 8.19.0 with 8.23.3, which fixes memory-exhaustion and crash DoSes in the WebSocket server every visitor connects to; it comes out once upstream's backend image ships both. The other two run unmodified.
+Three upstream images run unmodified as four daemons in a fixed order.
 
 | Property      | Value                                                                   |
 | ------------- | ----------------------------------------------------------------------- |
-| Images        | `mempool/frontend`, `mempool/backend` + `backend.Dockerfile`, `mariadb` |
+| Images        | `mempool/frontend`, `mempool/backend`, `mariadb`                        |
 | Architectures | x86_64, aarch64                                                         |
 
 | Subcontainer          | Daemon    | Starts after       | Purpose                                       |
