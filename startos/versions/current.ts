@@ -4,15 +4,15 @@ export const current = VersionInfo.of({
   version: '3.3.3:0',
   releaseNotes: {
     en_US:
-      'Security update. Updates Mempool to 3.3.3, whose backend runs Node.js 26.15.1, fixing a flaw in parsing JSON that let anyone able to send Mempool JSON crash it and, in some setups, run code in it.',
+      'Updated Mempool to 3.3.3, a maintenance release with security updates to Node.js, nginx and the backend’s dependencies. Full changes: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     es_ES:
-      'Actualización de seguridad. Actualiza Mempool a 3.3.3, cuyo backend usa Node.js 26.15.1, lo que corrige un fallo al procesar JSON que permitía a cualquiera capaz de enviar JSON a Mempool provocar su caída y, en algunas configuraciones, ejecutar código en él.',
+      'Mempool actualizado a 3.3.3, una versión de mantenimiento con actualizaciones de seguridad de Node.js, nginx y las dependencias del backend. Cambios completos: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     de_DE:
-      'Sicherheitsupdate. Aktualisiert Mempool auf 3.3.3, dessen Backend Node.js 26.15.1 verwendet. Damit wird eine Schwachstelle beim Verarbeiten von JSON behoben, durch die jeder, der JSON an Mempool senden kann, es zum Absturz bringen und in manchen Konfigurationen Code darin ausführen konnte.',
+      'Mempool auf 3.3.3 aktualisiert, eine Wartungsversion mit Sicherheitsupdates für Node.js, nginx und die Abhängigkeiten des Backends. Alle Änderungen: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     pl_PL:
-      'Aktualizacja bezpieczeństwa. Aktualizuje Mempool do wersji 3.3.3, której backend działa na Node.js 26.15.1. Usuwa to lukę w przetwarzaniu JSON, która pozwalała każdemu, kto może wysłać JSON do usługi Mempool, spowodować jej awarię, a w niektórych konfiguracjach uruchomić w niej kod.',
+      'Zaktualizowano Mempool do wersji 3.3.3 – wydania serwisowego z poprawkami bezpieczeństwa Node.js, nginx i zależności backendu. Pełna lista zmian: https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
     fr_FR:
-      'Mise à jour de sécurité. Met à jour Mempool vers la version 3.3.3, dont le backend utilise Node.js 26.15.1, ce qui corrige une faille dans l’analyse du JSON permettant à quiconque pouvant envoyer du JSON à Mempool de le faire planter et, dans certaines configurations, d’y exécuter du code.',
+      'Mempool mis à jour vers 3.3.3, une version de maintenance apportant des correctifs de sécurité à Node.js, nginx et aux dépendances du backend. Modifications complètes : https://github.com/mempool/mempool/compare/v3.3.2...v3.3.3',
   },
   migrations: {
     down: IMPOSSIBLE,

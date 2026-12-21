@@ -39,8 +39,8 @@ Three upstream images run unmodified as four daemons in a fixed order.
 
 | Property      | Value                                                                   |
 | ------------- | ----------------------------------------------------------------------- |
-| Images        | `mempool/frontend`, `mempool/backend`, `mariadb` |
-| Architectures | x86_64, aarch64                                  |
+| Images        | `mempool/frontend`, `mempool/backend`, `mariadb`                        |
+| Architectures | x86_64, aarch64                                                         |
 
 | Subcontainer          | Daemon    | Starts after       | Purpose                                       |
 | --------------------- | --------- | ------------------ | --------------------------------------------- |
